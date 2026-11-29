@@ -1,0 +1,87 @@
+name: Täglich Inserate erfassen
+
+on:
+  schedule:
+    - cron: "17 4 * * *"   # täglich 04:17 UTC = 05:17 Winterzeit / 06:17 Sommerzeit
+  workflow_dispatch: {}     # manuell starten: Actions → "Täglich Inserate erfassen" → Run workflow
+
+permissions:
+  contents: write   # Datenbank auf den Branch "data" schreiben
+  pages: write
+  id-token: write
+
+concurrency:
+  group: immo-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Datenbank vom Branch "data" holen
+        run: |
+          if git fetch --depth=1 origin data 2>/dev/null; then
+            git show FETCH_HEAD:immo.sqlite.gz > immo.sqlite.gz && gunzip -f immo.sqlite.gz
+            echo "Datenbank geladen: $(du -h immo.sqlite | cut -f1)"
+          else
+            echo "Noch kein data-Branch – starte mit leerer Datenbank"
+          fi
+
+      - name: Quellen abfragen
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: python -m immo --db immo.sqlite run --config config.yaml
+
+      - name: Karten-Daten exportieren
+        if: always()
+        run: python -m immo --db immo.sqlite export --out web/data
+
+      - name: Datenbank sichern (Branch "data", immer nur ein Commit)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -f immo.sqlite ] || exit 0
+          gzip -kf -9 immo.sqlite
+          mkdir -p /tmp/data && cp immo.sqlite.gz /tmp/data/ && cd /tmp/data
+          git init -q -b data
+          git config user.name "immo-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add immo.sqlite.gz
+          git commit -qm "Daten $(date -u +%F)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+
+      - name: Backup als Artefakt (14 Tage)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: immo-db-${{ github.run_id }}
+          path: immo.sqlite.gz
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - uses: actions/upload-pages-artifact@v3
+        if: always()
+        with:
+          path: web
+
+  deploy:
+    needs: collect
+    if: always() && needs.collect.result != 'cancelled'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,60 @@
+# Gebiete: Kartenausschnitt (bbox) für die Suche. Zugeordnet wird danach genau über
+# die Gemeindegrenzen von swisstopo; nur Inserate in diesen Kantonen werden gespeichert.
+regions:
+  - name: Kanton Zug
+    kanton: ZG
+    bbox: {south: 47.07, west: 8.38, north: 47.26, east: 8.71}
+  - name: Kanton Zürich
+    kanton: ZH
+    bbox: {south: 47.14, west: 8.34, north: 47.71, east: 9.00}
+
+settings:
+  # Bitte eigene Kontaktadresse eintragen – fair gegenüber den Betreibern der APIs
+  user_agent: "immo-monitor/0.1 (+mailto:deine-adresse@example.ch)"
+  removal_grace_runs: 2     # so oft muss ein Inserat fehlen, bis es als entfernt gilt
+  geo_min_interval: 0.2     # Sekunden zwischen Abfragen an geo.admin.ch
+
+sources:
+  flatfox:
+    enabled: true
+    min_interval: 0.5       # Sekunden zwischen Anfragen
+    max_pins: 400           # Ausschnitt wird geteilt, sobald er so viele Treffer hat
+    detail_batch: 50
+
+  # Weitere Portale über Apify-Actors (kostenpflichtig nach Verbrauch, Free-Tier vorhanden).
+  # Actor im Apify Store wählen, einmal testen, dann die Felder unten an seinen Output anpassen.
+  # Vorher die Nutzungsbedingungen des jeweiligen Portals prüfen.
+  apify:
+    enabled: false
+    token_env: APIFY_TOKEN
+    actors:
+      - label: homegate
+        actor: "BENUTZER~ACTOR-NAME"          # z.B. aus der Actor-URL im Apify Store
+        timeout_min: 30
+        input:                                 # Eingabe laut Actor-Dokumentation
+          startUrls:
+            - url: "https://www.homegate.ch/mieten/immobilien/kanton-zug/trefferliste"
+        constants: {}                          # feste Werte, z.B. {offer_type: RENT}
+        value_map:
+          offer_type: {rent: RENT, buy: SALE, sale: SALE}
+        map:                                   # unser Feld: Pfad im Actor-Output (Liste = Alternativen)
+          source_id: [id, listingId]
+          url: url
+          offer_type: offerType
+          category: category
+          title: title
+          rooms: [rooms, numberOfRooms]
+          living_area: [livingSpace, surfaceLiving]
+          zipcode: [address.postalCode, zip]
+          city: [address.locality, city]
+          street: address.street
+          lat: [address.geoCoordinates.latitude, latitude]
+          lon: [address.geoCoordinates.longitude, longitude]
+          price: [prices.rent.gross, prices.buy.price, price]
+
+  # Eigene Objekte oder Exporte als CSV (Spalten = Feldnamen aus immo/models.py)
+  csv:
+    enabled: false
+    files:
+      - label: eigene
+        path: data/eigene_objekte.csv

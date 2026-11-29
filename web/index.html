@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Immo-Monitor Zug &amp; Zürich</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1>Immo-Monitor <span>Zug &amp; Zürich</span></h1>
+  <p id="stand" class="stand">Lade Daten …</p>
+</header>
+<div id="demo" class="demo" hidden>Demo-Daten: zufällig erzeugt, keine echten Inserate.</div>
+<main class="app">
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabList" aria-selected="true">Inserate</button>
+      <button role="tab" id="tabStats" aria-selected="false">Statistik</button>
+    </div>
+
+    <form id="filters" class="filters" autocomplete="off">
+      <label>Kanton
+        <select name="k"><option value="">Beide</option><option value="ZG">Zug</option><option value="ZH">Zürich</option></select>
+      </label>
+      <label>Angebot
+        <select name="o"><option value="RENT">Miete</option><option value="SALE">Kauf</option><option value="">Alle</option></select>
+      </label>
+      <label>Objektart
+        <select name="c">
+          <option value="">Alle</option><option value="APARTMENT">Wohnung</option><option value="HOUSE">Haus</option>
+          <option value="ROOM">Zimmer/WG</option><option value="COMMERCIAL">Gewerbe</option>
+          <option value="PARKING">Parkplatz</option><option value="PLOT">Bauland</option><option value="OTHER">Andere</option>
+        </select>
+      </label>
+      <label>Gemeinde
+        <input name="g" list="gemList" placeholder="z.B. Baar">
+        <datalist id="gemList"></datalist>
+      </label>
+      <div class="pair">
+        <label>Zimmer ab<input name="rmin" type="number" min="1" step="0.5" inputmode="decimal"></label>
+        <label>bis<input name="rmax" type="number" min="1" step="0.5" inputmode="decimal"></label>
+      </div>
+      <div class="pair">
+        <label>Preis max. CHF<input name="pmax" type="number" min="0" step="100" inputmode="numeric"></label>
+        <label>Neu seit
+          <select name="days"><option value="">Immer</option><option value="1">1 Tag</option><option value="7">7 Tagen</option><option value="30">30 Tagen</option></select>
+        </label>
+      </div>
+      <label class="chk"><input type="checkbox" name="removed"> Entfernte Inserate zeigen (60 Tage)</label>
+      <label class="chk"><input type="checkbox" name="dups"> Duplikate anderer Portale zeigen</label>
+      <button type="reset" class="ghost">Filter zurücksetzen</button>
+    </form>
+
+    <section id="viewList">
+      <div class="sum" id="sum"></div>
+      <div class="legend"><i class="lg"></i><span>günstig</span><span>Median</span><span>teuer</span></div>
+      <p class="hint">Farbe = CHF/m² im Vergleich zum Median der Auswahl. Liste zeigt den Kartenausschnitt.</p>
+      <div class="sortrow">
+        <label>Sortieren
+          <select id="sort"><option value="new">Neueste zuerst</option><option value="cheap">Preis aufsteigend</option>
+            <option value="pm">CHF/m² aufsteigend</option><option value="drop">Preissenkungen zuerst</option></select>
+        </label>
+      </div>
+      <ol id="list" class="list"></ol>
+    </section>
+
+    <section id="viewStats" hidden>
+      <h2>Median CHF/m² im Kanton</h2>
+      <p class="hint" id="statsHint"></p>
+      <div class="fig"><svg id="chart" role="img" aria-label="Verlauf Median CHF pro m²"></svg></div>
+      <h2>Angebot pro Tag</h2>
+      <div class="fig small"><svg id="chart2" role="img" aria-label="Neue und entfernte Inserate pro Tag"></svg></div>
+      <h2>Gemeinden, aktueller Monat</h2>
+      <div class="scroll"><table id="gemTable"><thead><tr><th>Gemeinde</th><th>Inserate</th><th>Median CHF/m²</th></tr></thead><tbody></tbody></table></div>
+      <h2>Ø Tage bis ein Inserat verschwindet</h2>
+      <div class="scroll"><table id="domTable"><thead><tr><th>Kanton</th><th>Angebot</th><th>Objekt</th><th>Tage</th><th>n</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <footer class="foot" id="foot"></footer>
+  </aside>
+  <div id="map" class="map" aria-label="Karte der Inserate"></div>
+</main>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
