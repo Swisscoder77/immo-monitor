@@ -23,11 +23,22 @@ select,input{font:16px system-ui;min-height:40px;padding:4px 8px;border:1px soli
 .chk input{width:auto;min-height:auto}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 .ghost{grid-column:1/-1;min-height:36px;border:1px dashed var(--line);background:transparent;color:var(--mute);border-radius:8px;cursor:pointer}
-.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 8px}
-.sum div{background:var(--soft);border-radius:8px;padding:8px}
+.sum{margin:12px 0 8px}
+.sum .top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.sum .top div{background:var(--soft);border-radius:8px;padding:8px}
 .sum b{display:block;font-size:18px;white-space:nowrap}.sum span{font-size:12px;color:var(--mute)}
-.legend{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:8px;font-size:12px;color:var(--mute)}
-.lg{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--cheap),var(--mid),var(--dear))}
+fieldset{grid-column:1/-1;border:1px solid var(--line);border-radius:8px;margin:0;padding:6px 10px 8px;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+fieldset legend{font-size:12px;color:var(--mute);padding:0 4px}
+.filters fieldset .chk{grid-column:auto;font-size:14px}
+.statcat{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px;margin-bottom:6px}
+.legend{font-size:12px;color:var(--mute);margin:6px 0}
+.legend .row{display:grid;grid-template-columns:86px repeat(5,minmax(0,1fr));gap:2px;align-items:start;margin-bottom:6px}
+.legend .row b{color:var(--ink);font-size:12px;line-height:1.2}.legend .row b small{display:block;font-weight:400;color:var(--mute);font-size:10px}
+.legend .row span{display:block;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend .row span i{display:block;height:8px;border-radius:2px;margin-bottom:2px}
+.legend .sym{display:flex;gap:12px;flex-wrap:wrap;margin-top:2px}
+.legend .sym i{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+.sumtab{width:100%;font-size:12px;margin-bottom:6px}.sumtab td,.sumtab th{padding:3px 3px}
 .hint{font-size:12px;color:var(--mute);margin:4px 0 8px}
 .sortrow label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
 .list{list-style:none;margin:8px 0 0;padding:0}

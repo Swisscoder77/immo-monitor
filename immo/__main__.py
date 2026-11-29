@@ -30,7 +30,7 @@ def main(argv=None):
 
     e = sub.add_parser("export", help="Karten-Daten schreiben")
     e.add_argument("--out", default="web/data")
-    e.add_argument("--removed-days", type=int, default=60)
+    e.add_argument("--removed-days", type=int, default=730, help="entfernte Inserate so lange zeigen")
 
     sub.add_parser("info", help="Überblick")
 

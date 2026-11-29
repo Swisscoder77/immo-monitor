@@ -11,7 +11,7 @@ from .db import now_iso
 from .dedupe import find_duplicates
 
 
-def export(db_path: str, out_dir: str, removed_days: int = 60, demo: bool = False) -> dict:
+def export(db_path: str, out_dir: str, removed_days: int = 730, demo: bool = False) -> dict:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
@@ -53,7 +53,8 @@ def export(db_path: str, out_dir: str, removed_days: int = 60, demo: bool = Fals
         "FROM daily_stats WHERE gemeinde = '*' ORDER BY date")]
     gem_monthly = [dict(r) for r in conn.execute(
         "SELECT substr(date,1,7) AS month, kanton, gemeinde, offer_type, category, "
-        "ROUND(AVG(n_active)) AS n_active, SUM(n_new) AS n_new, ROUND(AVG(median_price_m2),1) AS median_price_m2 "
+        "ROUND(AVG(n_active)) AS n_active, SUM(n_new) AS n_new, ROUND(AVG(median_price_m2),1) AS median_price_m2, "
+        "ROUND(AVG(median_price)) AS median_price "
         "FROM daily_stats WHERE gemeinde != '*' GROUP BY month, kanton, gemeinde, offer_type, category ORDER BY month")]
     dom = [dict(r) for r in conn.execute(
         "SELECT kanton, offer_type, category, COUNT(*) AS n, "

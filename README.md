@@ -8,6 +8,9 @@ Erfasst jeden Tag automatisch Immobilieninserate in den Kantonen Zug und Zürich
 - **Verlauf:** Preisänderungen, neue und entfernte Inserate, Tage bis zum Verschwinden
 - **Duplikate:** dasselbe Objekt auf mehreren Portalen wird erkannt
 - **Karte** (MapLibre + OpenFreeMap) mit Filtern, Preisverlauf pro Inserat und Statistik pro Gemeinde
+  - Farbe = Preisklasse (5 Stufen) innerhalb der Objektart, getrennt nach Miete und Kauf: Wohnung/Haus/Gewerbe nach CHF/m², Zimmer/Parkplatz/Bauland nach Preis
+  - Objektarten einzeln ein-/ausblendbar (Standard: Wohnung + Haus)
+  - entfernte Inserate als blasser Ring, wählbar für die letzten 7 Tage bis 2 Jahre; neue (7 Tage) mit dunklem Rand
 - **Kosten:** 0 CHF mit öffentlichem Repository (Apify optional, nach Verbrauch)
 
 ```
