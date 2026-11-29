@@ -45,10 +45,19 @@ def test_flatfox_yearly_m2_and_inactive():
 
 
 class FakeHttp:
-    """Simuliert die Pin-API: 1000 Punkte gleichmässig verteilt."""
+    """Simuliert die Flatfox-API.
+
+    Pins: 1000 Punkte gleichmässig verteilt.
+    public-listing: 250 Inserate (pk 0–249), blätterbar mit limit/offset; pk 123 fehlt beim
+    Blättern (z.B. weil sich die Liste verschoben hat), ist aber per ?pk= abrufbar.
+    """
     def __init__(self):
         self.pts = [{"pk": i, "lat": 47 + (i % 40) / 100, "lon": 8 + (i // 40) / 100} for i in range(1000)]
+        self.listings = list(range(250))
+        self.hidden = {123}
         self.calls = 0
+        self.page_calls = 0
+        self.single_calls = 0
 
     def get_json(self, url, params=None):
         self.calls += 1
@@ -57,17 +66,47 @@ class FakeHttp:
             hits = [{"pk": x["pk"]} for x in self.pts
                     if p["south"] <= x["lat"] < p["north"] and p["west"] <= x["lon"] < p["east"]]
             return hits[: p["max_count"]]
-        pks = [v for k, v in params if k == "pk"]
-        return {"results": [dict(FLATFOX_RAW, pk=pk) for pk in pks[:1]]}  # API beachtet nur 1 pk
+        if "pk" in params:
+            self.single_calls += 1
+            pk = params["pk"]
+            return {"count": int(pk in self.listings),
+                    "results": [dict(FLATFOX_RAW, pk=pk)] if pk in self.listings else []}
+        self.page_calls += 1
+        limit, offset = min(int(params["limit"]), 100), int(params["offset"])
+        visible = [pk for pk in self.listings if pk not in self.hidden]
+        page = visible[offset:offset + limit]
+        nxt = f"{url}?limit={limit}&offset={offset + limit}" if offset + limit < len(visible) else None
+        return {"count": len(visible), "next": nxt, "previous": None,
+                "results": [dict(FLATFOX_RAW, pk=pk) for pk in page]}
 
 
-def test_flatfox_tiling_and_detail_fallback():
+def test_flatfox_tiling():
     http = FakeHttp()
-    src = FlatfoxSource({"max_pins": 100, "detail_batch": 20}, [], http)
+    src = FlatfoxSource({"max_pins": 100}, [], http)
     pks = src.collect_pins({"south": 47, "north": 47.41, "west": 8, "east": 8.26})
     assert len(pks) == 1000
-    got = list(src.fetch_details(sorted(pks)[:45]))
-    assert len(got) == 45  # Fallback holt fehlende einzeln
+
+
+def test_flatfox_details_paging_and_single_fallback():
+    http = FakeHttp()
+    src = FlatfoxSource({}, [], http)
+    wanted = [5, 99, 100, 123, 200, 249, 5000]  # 123 fehlt beim Blättern, 5000 existiert nicht
+    got = list(src.fetch_details(wanted))
+    assert None not in got
+    assert sorted(int(l.source_id) for l in got) == [5, 99, 100, 123, 200, 249]
+    assert http.page_calls == 3          # 249 sichtbare Inserate à 100 pro Seite
+    assert http.single_calls == 2        # 123 nachgeladen, 5000 versucht und ignoriert
+    assert http.calls == 5
+    assert src.errors == []
+
+
+def test_flatfox_details_too_many_missing_marks_incomplete():
+    http = FakeHttp()
+    src = FlatfoxSource({"max_single": 1}, [], http)
+    got = list(src.fetch_details([1, 123, 5000]))
+    assert got[0] is not None and got[0].source_id == "1"
+    assert None in got                   # Lauf als unvollständig markiert
+    assert http.single_calls == 1
 
 
 def test_upsert_lifecycle(tmp_path):

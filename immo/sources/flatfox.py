@@ -3,7 +3,10 @@
 Ablauf:
 1. `/api/v1/pin/` liefert alle Inserate in einem Kartenausschnitt (nur ID, Koordinaten, Preis).
    Ist der Ausschnitt voll, wird er in vier Teile zerlegt, bis jeder Teil vollständig ist.
-2. `/api/v1/public-listing/?pk=…` liefert die Details in Paketen.
+2. `/api/v1/public-listing/?limit=100&offset=…` wird komplett durchgeblättert (ganze Schweiz,
+   Filter werden von der API ignoriert); behalten werden nur die pk aus Schritt 1.
+3. pk, die beim Blättern nicht auftauchten (z.B. weil sich die Liste währenddessen verschoben hat),
+   werden einzeln mit `?pk=X` nachgeladen – die API beachtet nur einen pk-Parameter pro Anfrage.
 """
 from __future__ import annotations
 
@@ -69,33 +72,86 @@ class FlatfoxSource(Source):
                 out |= self.collect_pins({"south": south, "north": north, "west": west, "east": east}, depth + 1)
         return out
 
-    # --- Schritt 2: Details -------------------------------------------------------------
+    # --- Schritt 2: Details durch Blättern ----------------------------------------------
     def fetch_details(self, pks: list[int]) -> Iterator[Listing | None]:
-        batch = int(self.cfg.get("detail_batch", 50))
-        for i in range(0, len(pks), batch):
-            chunk = pks[i:i + batch]
-            got = self._query(chunk)
-            missing = [pk for pk in chunk if pk not in got]
-            for pk in missing:  # Fallback einzeln, falls die API nicht alle pk-Filter beachtet
-                got.update(self._query([pk]))
-            for pk in chunk:
-                raw = got.get(pk)
-                if raw is None:
-                    continue  # inzwischen offline
-                l = parse_listing(raw, self.base)
-                if l:
-                    yield l
+        wanted = set(pks)
+        if not wanted:
+            return
+        page_size = 100  # Maximum der API
+        max_pages = int(self.cfg.get("max_pages", 2000))
+        max_single = int(self.cfg.get("max_single", 1500))
+        url = f"{self.base}/api/v1/public-listing/"
+        found: set[int] = set()
+        count: int | None = None
+        failures_in_row = 0
+        page = 0
+        while page < max_pages:
+            offset = page * page_size
+            page += 1
+            try:
+                data = self.http.get_json(url, params={"limit": page_size, "offset": offset})
+                failures_in_row = 0
+            except Exception as e:
+                self.errors.append(f"details offset {offset}: {e}")
+                log.warning("Seite offset=%d fehlgeschlagen: %s", offset, e)
+                yield None  # Lauf unvollständig
+                failures_in_row += 1
+                if (count is not None and offset + page_size >= count) or failures_in_row >= 5:
+                    break
+                continue
+            if isinstance(data, dict):
+                count = to_int(data.get("count")) or count
+                results = data.get("results") or []
+                has_next = bool(data.get("next"))
+            else:
+                results, has_next = data or [], False
+            for r in results:
+                pk = r.get("pk") if isinstance(r, dict) else None
+                if pk in wanted and pk not in found:
+                    found.add(pk)
+                    l = parse_listing(r, self.base)
+                    if l:
+                        yield l
+            if page % 50 == 0:
+                log.info("Flatfox Details: %d Seiten, %d/%d gefunden", page, len(found), len(wanted))
+            if not has_next or not results:
+                break
+        else:
+            self.errors.append(f"details: Sicherheitslimit von {max_pages} Seiten erreicht")
+            log.warning("Sicherheitslimit von %d Seiten erreicht", max_pages)
+            yield None
+        log.info("Flatfox Details: %d Seiten, %d/%d gefunden", page, len(found), len(wanted))
 
-    def _query(self, pks: list[int]) -> dict[int, dict]:
-        params = [("pk", pk) for pk in pks] + [("limit", len(pks))]
-        try:
-            data = self.http.get_json(f"{self.base}/api/v1/public-listing/", params=params)
-        except Exception as e:
-            self.errors.append(f"details: {e}")
-            log.warning("Detailabfrage fehlgeschlagen: %s", e)
-            return {}
-        results = data.get("results", data) if isinstance(data, dict) else data
-        return {r["pk"]: r for r in results if isinstance(r, dict) and r.get("pk") in set(pks)}
+        # --- Schritt 3: Fehlende einzeln nachladen ---
+        missing = sorted(wanted - found)
+        if len(missing) > max_single:
+            self.errors.append(f"details: {len(missing)} fehlende Inserate, nur {max_single} nachgeladen")
+            log.warning("%d Inserate fehlen, lade nur %d einzeln nach", len(missing), max_single)
+            yield None  # nichts fälschlich als entfernt markieren
+            missing = missing[:max_single]
+        if missing:
+            log.info("Flatfox Details: lade %d fehlende Inserate einzeln", len(missing))
+        for pk in missing:
+            try:
+                raw = self._query_one(pk)
+            except Exception as e:
+                self.errors.append(f"details pk {pk}: {e}")
+                log.warning("Einzelabfrage pk=%s fehlgeschlagen: %s", pk, e)
+                yield None
+                continue
+            if raw is None:
+                continue  # inzwischen offline
+            l = parse_listing(raw, self.base)
+            if l:
+                yield l
+
+    def _query_one(self, pk: int) -> dict | None:
+        data = self.http.get_json(f"{self.base}/api/v1/public-listing/", params={"pk": pk, "limit": 1})
+        results = data.get("results", []) if isinstance(data, dict) else (data or [])
+        for r in results:
+            if isinstance(r, dict) and r.get("pk") == pk:
+                return r
+        return None
 
 
 def parse_listing(r: dict, base: str = "https://flatfox.ch") -> Listing | None:

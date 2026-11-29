@@ -12,14 +12,14 @@ settings:
   # Bitte eigene Kontaktadresse eintragen – fair gegenüber den Betreibern der APIs
   user_agent: "immo-monitor/0.1 (+mailto:deine-adresse@example.ch)"
   removal_grace_runs: 2     # so oft muss ein Inserat fehlen, bis es als entfernt gilt
-  geo_min_interval: 0.2     # Sekunden zwischen Abfragen an geo.admin.ch
+  geo_min_interval: 0.1     # Sekunden zwischen Abfragen an geo.admin.ch
 
 sources:
   flatfox:
     enabled: true
-    min_interval: 0.5       # Sekunden zwischen Anfragen
+    min_interval: 0.3       # Sekunden zwischen Anfragen
     max_pins: 400           # Ausschnitt wird geteilt, sobald er so viele Treffer hat
-    detail_batch: 50
+    max_single: 1500        # höchstens so viele Inserate einzeln nachladen, die beim Blättern fehlten
 
   # Weitere Portale über Apify-Actors (kostenpflichtig nach Verbrauch, Free-Tier vorhanden).
   # Actor im Apify Store wählen, einmal testen, dann die Felder unten an seinen Output anpassen.
